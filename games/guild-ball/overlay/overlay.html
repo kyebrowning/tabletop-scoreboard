@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Guild Ball Overlay</title>
+        <link rel="stylesheet" href="overlay.css" />
+    </head>
+    <body>
+        <div id="scoreContainer">
+            <!-- Event branding: drop a logo at games/guild-ball/assets/event_logo.png -->
+            <header id="eventHeader" class="brandStrip">
+                <img id="eventLogo" src="../assets/event_logo.png" alt="" onerror="this.remove()" />
+                <div id="eventInfo">
+                    <div id="eventName">Event Name</div>
+                    <div id="eventDetails">Event details</div>
+                </div>
+            </header>
+
+            <!-- Player 1: identity (guild icon with VP over it), then the selected team -->
+            <section id="p1Panel" class="playerPanel">
+                <div id="p1Header" class="playerHeader">
+                    <div class="guildBadge">
+                        <div id="p1Icon" class="guildIcon"></div>
+                        <div id="p1VP" class="playerVP"></div>
+                    </div>
+                    <div class="playerText">
+                        <div id="p1Name" class="playerName"></div>
+                        <div id="p1Guild" class="playerGuild"></div>
+                    </div>
+                </div>
+                <ul id="p1Roster" class="rosterList"></ul>
+            </section>
+
+            <!-- Player 2: same layout -->
+            <section id="p2Panel" class="playerPanel">
+                <div id="p2Header" class="playerHeader">
+                    <div class="guildBadge">
+                        <div id="p2Icon" class="guildIcon"></div>
+                        <div id="p2VP" class="playerVP"></div>
+                    </div>
+                    <div class="playerText">
+                        <div id="p2Name" class="playerName"></div>
+                        <div id="p2Guild" class="playerGuild"></div>
+                    </div>
+                </div>
+                <ul id="p2Roster" class="rosterList"></ul>
+            </section>
+
+            <!-- Sponsors: drop logos in games/guild-ball/assets/sponsors/ and list them here.
+                 Any logo whose file is missing removes itself. -->
+            <footer id="sponsorFooter" class="brandStrip">
+                <div id="sponsorLabel">Sponsored by</div>
+                <div id="sponsorLogos">
+                    <img src="../assets/sponsors/sponsor1.png" alt="" onerror="this.remove()" />
+                    <img src="../assets/sponsors/sponsor2.png" alt="" onerror="this.remove()" />
+                    <img src="../assets/sponsors/sponsor3.png" alt="" onerror="this.remove()" />
+                </div>
+            </footer>
+        </div>
+
+        <script src="/socket.io/socket.io.js"></script>
+        <script src="../guilds.js"></script>
+        <script src="overlay.js"></script>
+    </body>
+</html>

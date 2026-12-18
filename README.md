@@ -36,7 +36,7 @@ Match state is saved to `data/state.json`, so it survives a server restart.
 
 ## Defining a game type
 
->Currently the games supported are Age of Sigmar and Marvel Crisis Protocol. If you want to add additional games locally, you can add your games following the steps below or to add to the tool for everybody, you can open an [issue](https://github.com/kyebrowning/tabletop-scoreboard/issues/new) requesting the game or if you want to do the work yourself, you can open a PR 
+>Currently the games supported are Age of Sigmar, Blood Bowl, Marvel Crisis Protocol and Guild Ball. If you want to add additional games locally, you can add your games following the steps below or to add to the tool for everybody, you can open an [issue](https://github.com/kyebrowning/tabletop-scoreboard/issues/new) requesting the game or if you want to do the work yourself, you can open a PR 
 
 Each game lives in its own folder:
 
@@ -65,7 +65,7 @@ Export an object with these keys (all required):
 |---|---|---|
 | `id` | string | Unique id. Should match the folder name. |
 | `label` | string | Display name shown in the admin game picker. |
-| `sharedFields` | field tree | Match-level fields such as round or mission. Edited from admin. |
+| `sharedFields` | field tree | Match-level fields such as round or mission. Edited from admin. Use `{}` if the game has none; the key itself must still be present. |
 | `playerFields` | field tree | Per-player fields. Each player gets their own copy. |
 
 ```js
@@ -104,9 +104,12 @@ Values are addressed by dot paths, e.g. `shared.round` or `players.p1.tactic1.pr
 | `type` | Yes | One of the types below. |
 | `default` | Yes | Starting value. Must match the type. |
 | `playerEditable` | No | `true` lets a player edit this field on their own page. If left out, only the admin can edit it. Has no effect on shared fields, since players can never edit those or the other player's fields. |
-| `values` | Yes for `enum` | Array of allowed strings. Include `''` if the field can be left blank. |
+| `values` | Yes for `enum` (unless it uses `dependsOn`) | Array of allowed strings. Include `''` if the field can be left blank. |
 | `label` | No | Form label. Defaults to the key name in title case (`topOrBottom` → "Top Or Bottom"). |
 | `typeahead` | No | `enum` only. Renders a searchable text box instead of a dropdown. Useful for long lists. |
+| `placeholder` | No | `enum` only. Text shown for the blank choice instead of "— Select —". |
+| `dependsOn` | No | `enum` only. Path of another field whose value decides this field's choices (see [Dependent enums](#dependent-enums)). |
+| `valuesByParent` | Yes with `dependsOn` | `enum` only. Map of parent value to the array of allowed values. |
 
 ### Field types
 
@@ -117,6 +120,36 @@ Values are addressed by dot paths, e.g. `shared.round` or `players.p1.tactic1.pr
 | `enum` | one of `values` | dropdown (or typeahead) |
 | `bool` | `true` / `false` | toggle button |
 | `bool[N]` | array of exactly N booleans, e.g. `bool[3]` | row of N toggles |
+
+### Dependent enums
+
+An `enum` can have its choices depend on another field, e.g. pick a guild, then pick a captain from that guild's roster. Set `dependsOn` to the other field's path **relative to the player slot** (or to `shared` for shared fields), and give `valuesByParent` a list per parent value instead of `values`:
+
+```js
+const playerFields = {
+  guild: { type: 'enum', values: ['', 'Butchers', 'Masons'], playerEditable: true, default: '' },
+  roster: {
+    captain: {
+      type: 'enum',
+      dependsOn: 'guild',                  // players.p1.guild / players.p2.guild
+      valuesByParent: {
+        Butchers: ['', 'Boiler', 'Ox'],
+        Masons:   ['', 'Brick', 'Mason'],
+      },
+      playerEditable: true,
+      default: '',
+    },
+  },
+};
+```
+
+Behavior:
+
+- A parent value with no entry in `valuesByParent` (including the blank `''`) only allows `''`. Include `''` in each list if the field can be left blank.
+- The admin and player forms re-filter the dropdown (or typeahead) as soon as the parent is changed, even before **Update** is clicked, and clear a value the new parent no longer allows.
+- The server validates a whole Update against the state *as it will be afterwards*, so changing the guild and the captain together works regardless of order. If a parent changes and a dependent field isn't updated with it, the dependent is reset to `''`.
+- Dependencies can chain (a field can depend on another dependent field). Avoid cycles.
+- Works with `typeahead`. Build `valuesByParent` from a data file (see below) rather than writing it out by hand.
 
 ### Static data files
 
