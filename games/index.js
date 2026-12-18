@@ -4,8 +4,9 @@
 const ageOfSigmar = require('./age-of-sigmar/schema.js');
 const bloodBowl = require('./blood-bowl/schema.js');
 const marvelCrisisProtocol = require('./marvel-crisis-protocol/schema.js');
+const guildBall = require('./guild-ball/schema.js');
 
-const games = [ageOfSigmar, bloodBowl, marvelCrisisProtocol];
+const games = [ageOfSigmar, bloodBowl, marvelCrisisProtocol, guildBall];
 
 function listGames() {
   return games.map((g) => ({ id: g.id, label: g.label }));

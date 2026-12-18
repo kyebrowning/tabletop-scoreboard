@@ -1,0 +1,238 @@
+@font-face {
+    src: url('/assets/fonts/BebasNeue-Bold.otf');
+    font-family: 'BebasNeue';
+}
+
+@font-face {
+    src: url('/assets/fonts/Montserrat-VariableFont_wght.ttf');
+    font-family: 'Montserrat';
+}
+
+/* ===== Theme: edit these to restyle the overlay ===== */
+:root {
+    --panel-bg: #000000;            /* column background */
+    --accent: #ffff00;              /* column edge + header/footer dividers */
+    --text: #ffffff;                /* VP and roster names */
+    --text-muted: #cccccc;          /* guild name, event details, sponsor label */
+    --highlight: #ffd400;           /* event name */
+    --vp-shadow: #000000;           /* glow behind the VP number over the icon */
+
+    /* Player header (icon, name, VP, guild) sits on the guild's color */
+    --header-text: #ffffff;
+    --header-muted: #e6e6e6;
+    --guild-icon: #ffffff;
+    --header-border: #3a3a3a;       /* keeps very dark guild colors visible on the black column */
+    /* Used instead of the above when the guild color is pale (see .lightBg) */
+    --header-text-on-light: #111111;
+    --header-muted-on-light: #333333;
+    --guild-icon-on-light: #111111;
+    --vp-shadow-on-light: #ffffff;
+}
+
+body {
+    width: 1920px !important;
+    height: 1080px !important;
+    overflow: hidden;
+    background: transparent;
+    padding: 0px;
+    margin: 0px;
+    text-transform: uppercase;
+    font-family: 'BebasNeue';
+    color: var(--text);
+}
+
+#scoreContainer {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--panel-bg);
+    width: 450px;
+    height: 1080px;
+    border-right: var(--accent) solid 5px;
+}
+
+/* --- Branding strips: event header at the top, sponsors at the bottom --- */
+
+.brandStrip {
+    box-sizing: border-box;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 15px 25px;
+}
+
+#eventHeader {
+    height: 160px;
+    flex-direction: row;
+    border-bottom: var(--accent) solid 3px;
+    /* Uncomment below if you do not have an event logo/details you want to show */
+    /* display: none; */
+}
+
+#sponsorFooter {
+    height: 120px;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-top: var(--accent) solid 3px;
+    /* Uncomment below if you do not have an sponsor logos/details you want to show */
+    /* display: none; */
+}
+
+#sponsorLabel {
+    font-family: 'Montserrat';
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+#sponsorLogos {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 16px;
+}
+
+#sponsorLogos img {
+    max-height: 100%;
+    max-width: 120px;
+    object-fit: contain;
+}
+
+#eventLogo {
+    max-height: 100%;
+    max-width: 160px;
+    object-fit: contain;
+}
+
+#eventInfo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+#eventName {
+    font-size: 36px;
+    line-height: 1.05;
+    color: var(--highlight);
+}
+
+#eventDetails {
+    font-family: 'Montserrat';
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+/* Each player gets half the remaining column. */
+.playerPanel {
+    box-sizing: border-box;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 15px 25px;
+    min-height: 0;
+}
+
+#p1Panel {
+    padding-bottom: 10px;
+}
+
+/* --- Player identity: VP over guild icon, name + guild to the right --- */
+
+.playerHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 2px solid var(--header-border);
+    background-color: var(--guild-color, transparent); /* set per player by overlay.js */
+}
+
+/* Pale guild colors: dark text/icon instead of white */
+.playerHeader.lightBg {
+    --header-text: var(--header-text-on-light);
+    --header-muted: var(--header-muted-on-light);
+    --guild-icon: var(--guild-icon-on-light);
+    --vp-shadow: var(--vp-shadow-on-light);
+}
+
+.guildBadge {
+    position: relative;
+    flex: none;
+    width: 90px;
+    height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.guildIcon {
+    position: absolute;
+    inset: 0;
+    opacity: 0.6;
+    visibility: hidden; /* overlay.js shows it once a guild (and so a mask) is set */
+    /* Single-color SVG used as a mask (an <img> can't be recolored); overlay.js sets mask-image.
+       Needs the page served over HTTP, so it won't render from file://. */
+    background-color: var(--guild-icon);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.playerVP {
+    position: relative;
+    font-size: 64px;
+    line-height: 1;
+    color: var(--header-text);
+    text-shadow: 0 0 8px var(--vp-shadow), 0 0 4px var(--vp-shadow);
+}
+
+.playerText {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.playerName {
+    font-size: 42px;
+    line-height: 1.05;
+    color: var(--header-text);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.playerGuild {
+    font-family: 'Montserrat';
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--header-muted);
+}
+
+/* --- Selected team, listed in slot order --- */
+
+.rosterList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: 'Montserrat';
+    font-size: 16px;
+    font-weight: 600;
+}
+

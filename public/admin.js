@@ -56,6 +56,63 @@ function stageChange(path, value) {
     setPendingCount();
     updateStatus.textContent = '';
     markDirty(path);
+    refreshDependents(path);
+}
+
+// Allowed values for an enum right now. Dependent enums (dependsOn/valuesByParent) are
+// filtered by the parent field's current value, including a staged, unsent one.
+function enumValuesFor(path, def) {
+    const depPath = SchemaUtils.dependencyPath(path, def);
+    return SchemaUtils.allowedValues(def, depPath ? currentValueFor(depPath) : undefined);
+}
+
+// (Re)builds the <option>s of a select, or the <datalist> of a typeahead input.
+function populateEnumOptions(el, path, def) {
+    const values = enumValuesFor(path, def);
+    if (el.tagName === 'SELECT') {
+        const previous = el.value;
+        el.replaceChildren();
+        values.forEach((v) => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v === '' ? (def.placeholder || '— Select —') : v;
+            el.appendChild(opt);
+        });
+        if (values.indexOf(previous) !== -1) el.value = previous;
+    } else {
+        const datalist = document.getElementById(el.getAttribute('list'));
+        if (datalist) {
+            datalist.replaceChildren();
+            values.forEach((v) => {
+                if (v === '') return;
+                const opt = document.createElement('option');
+                opt.value = v;
+                datalist.appendChild(opt);
+            });
+        }
+        el.placeholder = values.indexOf('') !== -1 ? (def.placeholder || '— Select —') : '';
+    }
+}
+
+// When a field changes, re-filter every enum that depends on it. A value the new parent no
+// longer allows is cleared and staged as '' (the server would reset it too).
+function refreshDependents(parentPath) {
+    if (!latestPayload) return;
+    formRoot.querySelectorAll('[data-depends-on]').forEach((el) => {
+        if (el.dataset.dependsOn !== parentPath) return;
+        const path = el.dataset.path;
+        const def = SchemaUtils.getFieldDef(latestPayload.schema, path);
+        if (!def) return;
+        populateEnumOptions(el, path, def);
+        const current = currentValueFor(path);
+        if (enumValuesFor(path, def).indexOf(current) !== -1) {
+            el.value = current == null ? '' : current;
+        } else {
+            el.value = '';
+            el.classList.remove('invalid');
+            if (current !== '' && current != null) stageChange(path, '');
+        }
+    });
 }
 
 function currentValueFor(path) {
@@ -104,9 +161,11 @@ function buildField(path, def, value) {
         input.setAttribute('list', listId);
         input.dataset.path = path;
         input.value = value || '';
-        if (def.values.indexOf('') !== -1) input.placeholder = '— Select —';
+        const depPath = SchemaUtils.dependencyPath(path, def);
+        if (depPath) input.dataset.dependsOn = depPath;
+        if (enumValuesFor(path, def).indexOf('') !== -1) input.placeholder = (def.placeholder || '— Select —');
         input.addEventListener('change', () => {
-            if (def.values.indexOf(input.value) === -1) {
+            if (enumValuesFor(path, def).indexOf(input.value) === -1) {
                 input.classList.add('invalid');
                 return;
             }
@@ -117,7 +176,7 @@ function buildField(path, def, value) {
 
         const datalist = document.createElement('datalist');
         datalist.id = listId;
-        def.values.forEach((v) => {
+        enumValuesFor(path, def).forEach((v) => {
             if (v === '') return;
             const opt = document.createElement('option');
             opt.value = v;
@@ -127,10 +186,12 @@ function buildField(path, def, value) {
     } else if (def.type === 'enum') {
         const select = document.createElement('select');
         select.dataset.path = path;
-        def.values.forEach((v) => {
+        const depPath = SchemaUtils.dependencyPath(path, def);
+        if (depPath) select.dataset.dependsOn = depPath;
+        enumValuesFor(path, def).forEach((v) => {
             const opt = document.createElement('option');
             opt.value = v;
-            opt.textContent = v === '' ? '— Select —' : v;
+            opt.textContent = v === '' ? (def.placeholder || '— Select —') : v;
             select.appendChild(opt);
         });
         select.value = value;
@@ -209,12 +270,20 @@ function fullRender(payload) {
     setPendingCount();
     updateStatus.textContent = '';
     formRoot.innerHTML = '';
-    formRoot.appendChild(buildSection('Match', payload.schema.sharedFields, 'shared', payload.data));
+    // Games with no shared fields (e.g. Guild Ball) skip the Match section entirely.
+    const matchSection = buildSection('Match', payload.schema.sharedFields, 'shared', payload.data);
+    if (matchSection.children.length > 1) formRoot.appendChild(matchSection);
     formRoot.appendChild(buildSection('Player 1', payload.schema.playerFields, 'players.p1', payload.data));
     formRoot.appendChild(buildSection('Player 2', payload.schema.playerFields, 'players.p2', payload.data));
 }
 
 function refreshValues(payload) {
+    // Dependent enums: re-filter their options first, since a parent may have changed remotely.
+    formRoot.querySelectorAll('[data-depends-on]').forEach((el) => {
+        const def = SchemaUtils.getFieldDef(payload.schema, el.dataset.path);
+        if (def) populateEnumOptions(el, el.dataset.path, def);
+    });
+
     formRoot.querySelectorAll('[data-path]').forEach((el) => {
         if (el === document.activeElement) return;
         const path = el.dataset.path;

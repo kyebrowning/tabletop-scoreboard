@@ -77,9 +77,9 @@ function syncPayload() {
 
 // --- socket handling ---
 
-// Resolves + permission-checks + type-validates a single { path, value } change against
-// the currently active schema. Returns { path, value } on success or throws with a message.
-function resolveChange(role, fieldPath, value) {
+// Looks up + permission-checks a single { path, value } change against the active schema.
+// Returns { path, def, value } (value not yet validated) or throws with a message.
+function checkChange(role, fieldPath, value) {
   const schema = currentSchema();
   const fieldDef = typeof fieldPath === 'string' ? schemaUtils.getFieldDef(schema, fieldPath) : null;
 
@@ -99,7 +99,52 @@ function resolveChange(role, fieldPath, value) {
     throw new Error(`Not permitted to edit: ${fieldPath}`);
   }
 
-  return { path: fieldPath, value: schemaUtils.validateValue(fieldDef, value) };
+  return { path: fieldPath, def: fieldDef, value };
+}
+
+// How many dependsOn hops a field is from an independent field (0 = independent).
+function dependencyDepth(schema, fieldPath) {
+  let depth = 0;
+  let def = schemaUtils.getFieldDef(schema, fieldPath);
+  while (def && def.dependsOn && depth < 10) {
+    fieldPath = schemaUtils.dependencyPath(fieldPath, def);
+    def = schemaUtils.getFieldDef(schema, fieldPath);
+    depth++;
+  }
+  return depth;
+}
+
+// Applies a set of changes atomically. Every change is permission-checked and validated
+// against a staged copy of the state, parents before dependents, so a dependent enum (e.g.
+// a captain) is checked against the parent value (e.g. guild) *as it will be after this
+// batch*. Dependent fields left holding a value their parent no longer allows are reset to
+// '' ("cascade"). Throws on any failure and leaves live state untouched.
+function applyChanges(role, changes) {
+  const schema = currentSchema();
+  const checked = changes.map((c) => checkChange(role, c && c.path, c && c.value));
+  checked.sort((a, b) => dependencyDepth(schema, a.path) - dependencyDepth(schema, b.path));
+
+  const staged = JSON.parse(JSON.stringify(state.data));
+  checked.forEach(({ path: fieldPath, def, value }) => {
+    const depPath = schemaUtils.dependencyPath(fieldPath, def);
+    const parentValue = depPath ? schemaUtils.getAtPath(staged, depPath) : undefined;
+    schemaUtils.setAtPath(staged, fieldPath, schemaUtils.validateValue(def, value, parentValue));
+  });
+
+  const all = schemaUtils
+    .listFieldPaths(schema.sharedFields, 'shared')
+    .concat(schemaUtils.listFieldPaths(schema.playerFields, 'players.p1'))
+    .concat(schemaUtils.listFieldPaths(schema.playerFields, 'players.p2'))
+    .filter(({ def }) => def.dependsOn)
+    .sort((a, b) => dependencyDepth(schema, a.path) - dependencyDepth(schema, b.path));
+  all.forEach(({ path: fieldPath, def }) => {
+    const parentValue = schemaUtils.getAtPath(staged, schemaUtils.dependencyPath(fieldPath, def));
+    if (schemaUtils.allowedValues(def, parentValue).indexOf(schemaUtils.getAtPath(staged, fieldPath)) === -1) {
+      schemaUtils.setAtPath(staged, fieldPath, '');
+    }
+  });
+
+  state.data = staged;
 }
 
 io.on('connection', (socket) => {
@@ -131,14 +176,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('state:update', ({ path: fieldPath, value } = {}) => {
-    let resolved;
     try {
-      resolved = resolveChange(socket.data.role, fieldPath, value);
+      applyChanges(socket.data.role, [{ path: fieldPath, value }]);
     } catch (err) {
       socket.emit('state:error', { message: err.message });
       return;
     }
-    schemaUtils.setAtPath(state.data, resolved.path, resolved.value);
     persistState();
     io.emit('state:sync', syncPayload());
   });
@@ -156,17 +199,12 @@ io.on('connection', (socket) => {
       return;
     }
 
-    let resolved;
     try {
-      resolved = changes.map((change) => resolveChange(socket.data.role, change && change.path, change && change.value));
+      applyChanges(socket.data.role, changes);
     } catch (err) {
       respond({ ok: false, message: err.message });
       return;
     }
-
-    resolved.forEach(({ path: fieldPath, value }) => {
-      schemaUtils.setAtPath(state.data, fieldPath, value);
-    });
     persistState();
     io.emit('state:sync', syncPayload());
     respond({ ok: true });
